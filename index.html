@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TwaTemplato - Engineering Drawing Editor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+        <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="menu-bar">
+        <div class="menu-left">
+            <div class="brand-logo">
+                <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 10v12H2L22 10z"/>
+                </svg>
+                <span>TwaTemplato</span>
+            </div>
+
+            <div class="menu-group" style="margin-right: 15px; border-right: 1px solid #cbd5e1; padding-right: 15px;">
+                <div class="icon-btn disabled" id="undo-btn" onclick="undo()" title="Undo (Ctrl+Z)">
+                    <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                </div>
+                <div class="icon-btn disabled" id="redo-btn" onclick="redo()" title="Redo (Ctrl+Y)">
+                    <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+                </div>
+            </div>
+
+            <div class="menu-group">
+                <div class="menu-item">
+                    File
+                    <div class="dropdown-menu">
+                        <div class="dropdown-option" onclick="exportProjectJSON()">
+                            Save Project File (.edproj) <span class="shortcut">Ctrl+S</span>
+                        </div>
+                        <div class="dropdown-option" onclick="document.getElementById('project-loader-input').click()">
+                            Open Project File (.edproj) <span class="shortcut">Ctrl+O</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="clearAllData()">
+                            Reset Workspace <span class="shortcut">Ctrl+R</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="exportToPDF()">
+                            Export to PDF Document <span class="shortcut">Ctrl+P</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="menu-item" id="menu-presets">
+                    Presets
+                    <div class="dropdown-menu">
+                        <div class="dropdown-option" onclick="loadPreset('structured')">Structured Cabling Template</div>
+                        <div class="dropdown-option" onclick="loadPreset('cctv')">CCTV Surveillance Layout</div>
+                        <div class="dropdown-option" onclick="loadPreset('acs')">Access Control System (ACS)</div>
+                        <div class="dropdown-option" onclick="loadPreset('fdas')">FDAS Fire Alarm Layout</div>
+                        <div class="dropdown-option" onclick="loadPreset('pa')">Public Address System (PA/BGM)</div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="loadPreset('network')">Network Infrastructure Layout</div>
+                        <div class="dropdown-option" onclick="loadPreset('network_cctv')">Network & CCTV Integration</div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="loadPreset('electrical')">Electrical Power Distribution</div>
+                        <div class="dropdown-option" onclick="loadPreset('hvac')">HVAC / Mechanical Layout</div>
+                        <div class="dropdown-option" onclick="loadPreset('plumbing')">Plumbing & Sanitary Plan</div>
+                    </div>
+                </div>
+
+                <div class="menu-item" id="menu-view">
+                    View
+                    <div class="dropdown-menu">
+                        <div class="dropdown-option" onclick="zoom(0.1)">Zoom In <span class="shortcut">Ctrl++</span></div>
+                        <div class="dropdown-option" onclick="zoom(-0.1)">Zoom Out <span class="shortcut">Ctrl+-</span></div>
+                        <div class="dropdown-option" onclick="resetZoom()">Fit to Screen <span class="shortcut">Ctrl+0</span></div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="toggleFullscreen()">Toggle Fullscreen <span class="shortcut">F11</span></div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="toggleNetworkPalette(true)">Show Network Palette</div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="toggleGrid()">Toggle Alignment Grid <span class="shortcut">G</span></div>
+                        <div class="dropdown-option" onclick="toggleLeftBlock()">Toggle Details Box</div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="setCanvasTheme('light')">Light Theme (Standard)</div>
+                        <div class="dropdown-option" onclick="setCanvasTheme('dark')">CAD Dark Slate Theme</div>
+                        <div class="dropdown-option" onclick="setCanvasTheme('blueprint')">Technical Blueprint Theme</div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-option" onclick="resetFloaters()">Reset Diagram/Sig Locations</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="workspace-switcher">
+            <div class="workspace-tab active" id="tab-drawing" onclick="switchWorkspace('drawing')">Schematic Drawing</div>
+            <div class="workspace-tab" id="tab-report" onclick="switchWorkspace('report')">Field Report</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="controls-info">
+            <span id="control-tip-1">Click any text to customize details.</span>
+            <span>Paste (Ctrl+V) images directly.</span>
+            <div class="paper-controls" id="paper-controls-wrapper">
+                <label for="paper-size-select">Layout Size:</label>
+                <select id="paper-size-select" onchange="changePaperSize()">
+                    <option value="a4" selected>A4 Landscape (1122 x 793)</option>
+                    <option value="a3">A3 Landscape (1587 x 1123)</option>
+                    <option value="letter">Letter Landscape (1056 x 816)</option>
+                </select>
+            </div>
+        </div>
+        <button class="export-btn" onclick="exportToPDF()">Export PDF Sheet</button>
+    </div>
+
+    <!-- NETWORK TOOL PALETTE -->
+    <div id="network-palette" class="network-palette">
+        <div class="palette-title">TOOLS</div>
+        <div class="net-tool" onclick="addNetworkNode('router')" title="Add Router">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6v4m0 0l-2-2m2 2l2-2M12 18v-4m0 0l-2 2m2-2l2 2M6 12h4m0 0l-2-2m2 2l-2 2M18 12h-4m0 0l2-2m-2 2l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('switch')" title="Add Switch">
+            <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h12m0 0l-2-2m2 2l-2 2M18 14H6m0 0l2-2m-2 2l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('firewall')" title="Add Firewall">
+            <svg viewBox="0 0 24 24"><path d="M3 4h18v16H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 8h18M3 12h18M3 16h18M8 4v4M16 4v4M12 8v4M6 12v4M18 12v4M10 16v4" stroke="currentColor" stroke-width="2"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('server')" title="Add Server">
+            <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 8h16M4 16h16M8 5h.01M8 12h.01M8 19h.01M12 5h4M12 12h4M12 19h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('ap')" title="Add Access Point">
+            <svg viewBox="0 0 24 24"><path d="M12 18h.01M8.5 14.5a5 5 0 017 0M6 12a8.5 8.5 0 0112 0M3.5 9.5a12 12 0 0117 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('pc')" title="Add Workstation">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('cloud')" title="Add Cloud">
+            <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 116.71-9h1.79a4.5 4.5 0 110 9z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('leo')" title="Add LEO Kit (Starlink Globe)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </div>
+
+        <!-- NEW CCTV INTEGRATION ICONS -->
+        <hr style="width: 80%; border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+        <div class="net-tool" onclick="addNetworkNode('camera')" title="Add IP Camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8v8"/><path d="M4 12h4l3-3h7a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-7l-3-3H4"/><circle cx="16" cy="12" r="2"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('nvr')" title="Add NVR/Storage">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="8" rx="2"/><circle cx="17" cy="12" r="1.5"/><path d="M6 12h4"/></svg>
+        </div>
+        <div class="net-tool" onclick="addNetworkNode('monitor')" title="Add Monitor Display">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+        </div>
+
+        <hr style="width: 80%; border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+        <div class="net-tool" onclick="addNetworkNode('text')" title="Add Text Label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+        </div>
+        <div class="net-tool" onclick="document.getElementById('custom-node-upload').click()" title="Add Custom Icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </div>
+        <input type="file" id="custom-node-upload" accept="image/*" style="display: none;" onchange="handleCustomNodeUpload(event)">
+        
+        <hr style="width: 80%; border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+        <div class="net-tool" id="btn-link-mode" onclick="toggleLinkMode()" title="Link Mode: Draw connections between nodes">
+            <svg viewBox="0 0 24 24" style="stroke-width:2.5;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <hr style="width: 80%; border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+        <div class="palette-title">SIZE</div>
+        <div style="display:flex; gap: 4px;">
+            <div class="net-tool" style="height: 24px; font-weight: bold; font-size: 16px;" onclick="scaleTopology(-0.1)" title="Shrink Network Topology">-</div>
+            <div class="net-tool" style="height: 24px; font-weight: bold; font-size: 14px;" onclick="scaleTopology(0.1)" title="Enlarge Network Topology">+</div>
+        </div>
+        <hr style="width: 80%; border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+        <div class="net-tool" onclick="toggleNetworkPalette(false)" title="Close Palette">
+            <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </div>
+    </div>
+
+    <!-- CONNECTION STYLE MODAL -->
+    <div id="link-config-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="background: #ffffff; padding: 20px; border-radius: 2px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); width: 300px; text-align: center; border: 1px solid #cbd5e1;">
+            <h3 style="margin-top: 0; color: #1e293b; font-size: 15px; font-weight: 600;">Connection Style</h3>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;">
+                <button class="action-btn" onclick="updateLinkStyle('cat6')">Standard Cable (CAT6)</button>
+                <button class="action-btn" onclick="updateLinkStyle('fiber')" style="border-left: 4px solid #f59e0b;">Fiber Optic (Orange)</button>
+                <button class="action-btn" onclick="updateLinkStyle('wireless')" style="border-left: 4px dashed #94a3b8;">Wireless / Cloud</button>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 10px;">
+                <button class="action-btn" style="flex: 1;" onclick="document.getElementById('link-config-modal').style.display='none'">Cancel</button>
+                <button class="action-btn" style="flex: 1; color: #ef4444; border-color: #ef4444;" onclick="deleteActiveLink()">Remove Link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- UTILITY MODALS -->
+    <div id="custom-confirm-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="background: #ffffff; padding: 25px; border-radius: 2px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); width: 420px; text-align: center; border: 1px solid #cbd5e1;">
+            <h3 id="modal-title" style="margin-top: 0; color: #1e293b; font-size: 16px; font-weight: 600;">Confirm Reset Layout</h3>
+            <p id="modal-text" style="color: #475569; font-size: 13px; line-height: 1.5; margin-bottom: 25px;">Are you sure you want to reset all images and custom text values back to default configurations?</p>
+            <div style="display: flex; justify-content: center; gap: 12px;">
+                <button id="modal-confirm-btn" onclick="executeModalAction(true)" style="background: #1e293b; color: #ffffff; border: 1px solid #1e293b; padding: 8px 20px; border-radius: 2px; cursor: pointer; font-weight: 500; font-size: 13px;">Reset Workspace</button>
+                <button onclick="executeModalAction(false)" style="background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 8px 20px; border-radius: 2px; cursor: pointer; font-size: 13px; font-weight: 500;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="custom-toast" style="display: none; position: fixed; bottom: 25px; right: 25px; background: #1e293b; color: #ffffff; padding: 12px 24px; border-radius: 2px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; font-size: 13px; font-weight: 500; align-items: center; gap: 15px; border: 1px solid #1e293b;">
+        <span id="toast-message">Workspace reset successfully.</span>
+        <span onclick="this.parentElement.style.display='none'" style="cursor: pointer; font-weight: bold; color: #94a3b8;">✕</span>
+    </div>
+
+    <!-- Hidden system input elements -->
+    <input type="file" id="project-loader-input" accept=".edproj" style="display: none;" onchange="importProjectJSON(event)">
+    <input type="file" id="diagram-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'diagram-img')" multiple>
+    <input type="file" id="logo-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'logo-img')">
+    <input type="file" id="signature-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'signature-img')">
+    <input type="file" id="report-logo-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'report-logo-img')">
+    <input type="file" id="dynamic-report-upload" accept="image/*" style="display: none;" onchange="handleDynamicUpload(event)">
+    <input type="file" id="signoff-sig-upload" accept="image/*" style="display: none;" onchange="handleSignoffSigUpload(event)">
+
+    <div id="workspace-wrapper">
+        <!-- 📐 DRAWING WORKSPACE (MULTI-PAGE ENABLED) -->
+        <div id="drawing-pages-wrapper">
+            <div class="drawing-page" id="drawing-page-1">
+                <button class="delete-page-btn delete-btn" onclick="deleteDrawingPage('drawing-page-1')" style="display: none;">Remove Page</button>
+                <div class="signature-wrapper image-container" id="signature-wrapper-1">
+                    <img class="signature-img" id="signature-img-1" alt="Signature">
+                    <div class="delete-btn" onclick="deleteImage(event, 'signature-img-1', 'signature-hint-1', 'signature-wrapper-1')" title="Remove Signature">Remove</div>
+                </div>
+
+                <div class="drawing-frame">
+                    <div class="diagram-area grid-overlay" onclick="if(event.target === this || event.target.classList.contains('diagram-hint')) document.getElementById('diagram-upload').click()">
+                        <span class="diagram-hint">Click, Paste, or Choose Preset to upload Schematic Diagram</span>
+                    </div>
+
+                    <!-- Left block floating inside -->
+                    <div class="left-block">
+                        <div class="delete-btn" onclick="toggleLeftBlock(false)" title="Hide Details Box" style="top: 2px; right: 2px; z-index: 100;">Close</div>
+                        <table>
+                            <colgroup>
+                                <col style="width: 25%;">
+                                <col style="width: 25%;">
+                                <col style="width: 25%;">
+                                <col style="width: 25%;">
+                            </colgroup>
+                            <tr>
+                                <td colspan="4" class="block-title"><span id="doc-main-title" contenteditable="true" style="display: block; width: calc(100% - 4px);">STRUCTURED CABLING</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4"><span class="label" contenteditable="true">COMPANY:</span> <span id="field-company" contenteditable="true">REVLV SOLUTIONS INC.</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4"><span class="label" contenteditable="true">PROJECT:</span> <span id="field-project" contenteditable="true">INSTALLATION OF LOW EARTH ORBIT SATELLITE TO ONE AYALA TOWER, ING PHILIPPINES</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" style="width: 50%;"><span class="label" contenteditable="true">CLIENT:</span> <span id="field-client" contenteditable="true">ING PHILIPPINES</span></td>
+                                <td colspan="2"><span class="label" contenteditable="true">LOCATION:</span> <span id="field-location" contenteditable="true">ONE AYALA TOWER, MAKATI CITY</span></td>
+                            </tr>
+                            <tr>
+                                <td><span class="label" contenteditable="true">DATE:</span> <span id="field-date" contenteditable="true">JUNE 15, 2026</span></td>
+                                <td colspan="2"><span class="label" contenteditable="true">DRAWN BY:</span> <span id="field-drawn" contenteditable="true">DENNE JOSHUA SUELAN</span></td>
+                                <td><span class="label" contenteditable="true">CHECKED BY:</span> <span id="field-checked" contenteditable="true">CESAR P. MANRESA</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="label"><span id="field-cert-label" contenteditable="true">FOR ECE CERTIFICATION:</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2"><span class="label" contenteditable="true">PECE NAME:</span> <span id="field-pece" contenteditable="true">CESAR P. MANRESA</span></td>
+                                <td colspan="2"><span class="label" contenteditable="true">REG. NO.:</span> <span id="field-reg" contenteditable="true">0005060</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" class="signature-cell" id="sig-cell-1" onclick="document.getElementById('signature-upload').click()">
+                                    <div class="label" style="margin-bottom: 4px;" contenteditable="true" onclick="event.stopPropagation()">SIGNATURE:</div>
+                                    <span class="upload-hint" id="signature-hint-1" style="position: static; font-size: 9px; padding: 3px 8px; border-radius: 2px; background: #e2e8f0; color: #475569; opacity: 1; pointer-events: none; display: inline-block; margin-left: 5px;">Click or Paste to sign</span>
+                                </td>
+                                <td colspan="2"><span class="label" contenteditable="true">VALID UNTIL:</span> <span id="field-valid" contenteditable="true">12-22-2027</span></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <!-- Bottom Information Strip -->
+                    <div class="bottom-strip">
+                        <div class="logo-section image-container" id="logo-container-1" onclick="document.getElementById('logo-upload').click()">
+                            <span class="upload-hint" id="logo-hint-1">Click or Paste to upload Logo</span>
+                            <img class="logo-img" id="logo-img-1" alt="Logo">
+                            <div class="delete-btn" onclick="deleteImage(event, 'logo-img-1', 'logo-hint-1', 'logo-container-1')" title="Remove Logo">Remove</div>
+                        </div>
+                        
+                        <div class="bottom-table">
+                            <div class="bold" contenteditable="true">Company:</div>
+                            <div id="bfield-company" contenteditable="true">REVLV SOLUTIONS INC.</div>
+                            <div class="bold" contenteditable="true">Subject:</div>
+                            <div id="bfield-subject" contenteditable="true">STRUCTURED CABLING</div>
+                            <div class="bold" contenteditable="true">Author:</div>
+                            <div id="bfield-author" contenteditable="true">DENNE JOSHUA SUELAN</div>
+                            
+                            <div class="bold" contenteditable="true">Engineer:</div>
+                            <div id="bfield-engineer" contenteditable="true">DENNNE JOSHUA SUELAN</div>
+                            <div class="bold" contenteditable="true">Scale:</div>
+                            <div id="bfield-scale" contenteditable="true">NTS</div>
+                            <div class="bold" contenteditable="true">Revision:</div>
+                            <div id="bfield-revision" contenteditable="true">00</div>
+                            
+                            <div class="bold" contenteditable="true" style="border-bottom: none;">Project:</div>
+                            <div id="bfield-project" contenteditable="true" style="border-bottom: none; font-size: 9px; line-height: 1;">INSTALLATION OF LOW EARTH ORBIT SATELLITE TO WORLD PLAZA, ING PHILIPPINES</div>
+                            <div class="bold" contenteditable="true" style="border-bottom: none;">Drawing Name:</div>
+                            <div id="bfield-drawing" contenteditable="true" style="border-bottom: none;">STRUCTURED CABLING</div>
+                            <div class="bold" contenteditable="true" style="border-bottom: none;">Date:</div>
+                            <div id="bfield-date" contenteditable="true" style="border-bottom: none;">JUNE 15, 2026</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="page-actions-container" id="drawing-actions-container">
+                <button class="action-btn" onclick="addDrawingPage()">Add Drawing Page</button>
+            </div>
+        </div>
+
+        <!-- 📝 REPORT WORKSPACE -->
+        <div id="report-pages-wrapper">
+            <div class="report-page" id="report-page-1">
+                <button class="delete-page-btn delete-btn" onclick="deleteReportPage('report-page-1')" style="display: none;">Remove Page</button>
+                <!-- Header -->
+                <div class="report-header">
+                    <div class="report-logo-box image-container" id="report-logo-container" onclick="document.getElementById('report-logo-upload').click()">
+                        <span class="upload-hint" id="report-logo-hint" style="font-size: 11px; margin-bottom: 8px;">Upload Logo</span>
+                        <img id="report-logo-img" alt="Company Logo">
+                        <div class="delete-btn" onclick="deleteImage(event, 'report-logo-img', 'report-logo-hint', 'report-logo-container')" title="Remove Logo">Remove</div>
+                    </div>
+                    <div class="report-corp-info">
+                        <span contenteditable="true">Unit 26N Burgundy Corporate Tower,</span>
+                        <span contenteditable="true">252 Senator Gil Puyat Avenue Makati City</span>
+                        <span contenteditable="true" class="contact-line"><strong>P:</strong> 02-5310-6069 &nbsp;&nbsp;<strong>M:</strong> 0906-445-8559 | 0995-131-9962</span>
+                        <span contenteditable="true" class="contact-line"><strong>E:</strong> sales@revlv.com &nbsp;&nbsp;<strong>W:</strong> www.revlv.com</span>
+                        <span contenteditable="true" class="contact-line"><strong>TIN:</strong> 008-745-077-000</span>
+                    </div>
+                </div>
+                
+                <div class="report-titles">
+                    <div>
+                        <div class="main-title"><span contenteditable="true" placeholder="ENTER PROJECT NAME"></span></div>
+                        <div><span contenteditable="true" placeholder="ENTER SECTION/LOCATION"></span></div>
+                    </div>
+                    <div style="font-weight: bold; font-size: 14px;"><span contenteditable="true" placeholder="DOCUMENTATION"></span></div>
+                </div>
+
+                <hr class="report-divider">
+
+                <!-- Dynamic Photo Grid -->
+                <div class="report-grid">
+                    <div class="report-slot image-container" onclick="triggerDynamicUpload(event, this)">
+                        <span class="upload-hint">Click or Paste Photo</span>
+                        <div class="report-img-wrapper">
+                            <div class="resize-handle nw" data-corner="nw"></div>
+                            <div class="resize-handle ne" data-corner="ne"></div>
+                            <div class="resize-handle sw" data-corner="sw"></div>
+                            <div class="resize-handle se" data-corner="se"></div>
+                            <img class="report-img" alt="Photo">
+                        </div>
+                        <div class="delete-btn" onclick="deleteDynamicImage(event, this)" title="Remove Photo">Remove</div>
+                        <div class="delete-frame-btn" onclick="deleteFrame(event, this)" title="Delete Frame">Remove Frame</div>
+                        <div class="report-caption-box"><span contenteditable="true" onclick="event.stopPropagation()">ENTER CAPTION OR DESCRIPTION HERE</span></div>
+                    </div>
+                    
+                    <div class="report-slot image-container" onclick="triggerDynamicUpload(event, this)">
+                        <span class="upload-hint">Click or Paste Photo</span>
+                        <div class="report-img-wrapper">
+                            <div class="resize-handle nw" data-corner="nw"></div>
+                            <div class="resize-handle ne" data-corner="ne"></div>
+                            <div class="resize-handle sw" data-corner="sw"></div>
+                            <div class="resize-handle se" data-corner="se"></div>
+                            <img class="report-img" alt="Photo">
+                        </div>
+                        <div class="delete-btn" onclick="deleteDynamicImage(event, this)" title="Remove Photo">Remove</div>
+                        <div class="delete-frame-btn" onclick="deleteFrame(event, this)" title="Delete Frame">Remove Frame</div>
+                        <div class="report-caption-box"><span contenteditable="true" onclick="event.stopPropagation()">ENTER CAPTION OR DESCRIPTION HERE</span></div>
+                    </div>
+
+                    <div class="report-slot image-container" onclick="triggerDynamicUpload(event, this)">
+                        <span class="upload-hint">Click or Paste Photo</span>
+                        <div class="report-img-wrapper">
+                            <div class="resize-handle nw" data-corner="nw"></div>
+                            <div class="resize-handle ne" data-corner="ne"></div>
+                            <div class="resize-handle sw" data-corner="sw"></div>
+                            <div class="resize-handle se" data-corner="se"></div>
+                            <img class="report-img" alt="Photo">
+                        </div>
+                        <div class="delete-btn" onclick="deleteDynamicImage(event, this)" title="Remove Photo">Remove</div>
+                        <div class="delete-frame-btn" onclick="deleteFrame(event, this)" title="Delete Frame">Remove Frame</div>
+                        <div class="report-caption-box"><span contenteditable="true" onclick="event.stopPropagation()">ELECTRICAL RM.<br>(ELECTRICAL SOURCE AND ROUTER)</span></div>
+                    </div>
+
+                    <div class="report-slot image-container" onclick="triggerDynamicUpload(event, this)">
+                        <span class="upload-hint">Click or Paste Photo</span>
+                        <div class="report-img-wrapper">
+                            <div class="resize-handle nw" data-corner="nw"></div>
+                            <div class="resize-handle ne" data-corner="ne"></div>
+                            <div class="resize-handle sw" data-corner="sw"></div>
+                            <div class="resize-handle se" data-corner="se"></div>
+                            <img class="report-img" alt="Photo">
+                        </div>
+                        <div class="delete-btn" onclick="deleteDynamicImage(event, this)" title="Remove Photo">Remove</div>
+                        <div class="delete-frame-btn" onclick="deleteFrame(event, this)" title="Delete Frame">Remove Frame</div>
+                        <div class="report-caption-box"><span contenteditable="true" onclick="event.stopPropagation()">AC PIPING RM.</span></div>
+                    </div>
+
+                    <!-- Spawner Button -->
+                    <div class="add-slot-btn" onclick="addSlot(this)" style="display: none;">Add Photo Frame</div>
+                </div>
+            </div>
+
+            <!-- Page Spawner -->
+            <div class="page-actions-container" id="report-actions-container">
+                <button class="action-btn" onclick="addReportPage()">Add Photo Page</button>
+                <button class="action-btn" onclick="addSignoffPage()">Add Sign-off Page</button>
+            </div>
+        </div>
+    </div>
+
+        <script src="script.js"></script>
+</body>
+</html>
